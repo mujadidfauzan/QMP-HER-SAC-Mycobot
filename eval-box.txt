@@ -1,0 +1,56 @@
+[OK] Model : /home/fauzan/SAC-QMP/qmp-her/runs/bismillah/models/q_switch_sac_2500000_steps.zip
+[OK] Render: human
+[OK] Mode  : target
+[OK] Poses : /home/fauzan/SAC-QMP/qmp-her/eval_pose_pairs.csv (100/100)
+[OK] Logs  : /home/fauzan/SAC-QMP/logs/eval/2026-05-17_25
+Close the MuJoCo viewer or press Ctrl+C to stop.
+[EP] 001 task=box success=1 steps=184 obj-target=0.038
+[EP] 002 task=box success=1 steps=142 obj-target=0.037
+[EP] 003 task=box success=0 steps=148 obj-target=0.014
+[EP] 004 task=box success=1 steps=130 obj-target=0.037
+[EP] 005 task=box success=1 steps=143 obj-target=0.037
+[EP] 006 task=box success=1 steps=145 obj-target=0.037
+[EP] 007 task=box success=1 steps=138 obj-target=0.033
+[EP] 008 task=box success=1 steps=134 obj-target=0.037
+[EP] 009 task=box success=1 steps=145 obj-target=0.037
+[EP] 010 task=box success=1 steps=141 obj-target=0.036
+[EP] 011 task=box success=1 steps=137 obj-target=0.031
+[EP] 012 task=box success=1 steps=137 obj-target=0.038
+[EP] 013 task=box success=1 steps=134 obj-target=0.037
+[EP] 014 task=box success=1 steps=142 obj-target=0.037
+[EP] 015 task=box success=0 steps=250 obj-target=0.011
+[EP] 016 task=box success=1 steps=139 obj-target=0.037
+[EP] 017 task=box success=1 steps=137 obj-target=0.037
+[EP] 018 task=box success=1 steps=141 obj-target=0.038
+[EP] 019 task=box success=1 steps=158 obj-target=0.037
+[EP] 020 task=box success=0 steps=151 obj-target=0.028
+[EP] 021 task=box success=1 steps=140 obj-target=0.037
+[EP] 022 task=box success=0 steps=250 obj-target=0.130
+[EP] 023 task=box success=1 steps=133 obj-target=0.037
+[EP] 024 task=box success=0 steps=250 obj-target=0.151
+[EP] 025 task=box success=0 steps=250 obj-target=0.199
+[EP] 026 task=box success=1 steps=144 obj-target=0.037
+[EP] 027 task=box success=0 steps=142 obj-target=0.023
+[EP] 028 task=box success=1 steps=142 obj-target=0.037
+[EP] 029 task=box success=0 steps=250 obj-target=0.758
+[EP] 030 task=box success=1 steps=151 obj-target=0.037
+[EP] 031 task=box success=0 steps=250 obj-target=0.443
+[EP] 032 task=box success=1 steps=164 obj-target=0.037
+[EP] 033 task=box success=1 steps=152 obj-target=0.037
+[EP] 034 task=box success=1 steps=137 obj-target=0.037
+[EP] 035 task=box success=1 steps=137 obj-target=0.037
+[EP] 036 task=box success=1 steps=137 obj-target=0.037
+[EP] 037 task=box success=1 steps=140 obj-target=0.037
+[EP] 038 task=box success=0 steps=153 obj-target=0.020
+[EP] 039 task=box success=0 steps=250 obj-target=0.440
+[EP] 040 task=box success=1 steps=140 obj-target=0.037
+[EP] 041 task=box success=0 steps=134 obj-target=0.025
+[EP] 042 task=box success=1 steps=151 obj-target=0.037
+[EP] 043 task=box success=0 steps=250 obj-target=0.078
+[EP] 044 task=box success=0 steps=148 obj-target=0.015
+[EP] 045 task=box success=1 steps=145 obj-target=0.031
+[EP] 046 task=box success=1 steps=141 obj-target=0.037
+[EP] 047 task=box success=0 steps=250 obj-target=0.177
+[EP] 048 task=box success=0 steps=250 obj-target=0.148
+[EP] 049 task=box success=1 steps=152 obj-target=0.037
+[EP] 050 task=box success=0 steps=250 obj-target=1.156
