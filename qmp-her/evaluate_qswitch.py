@@ -88,11 +88,10 @@ EPISODE_LOG_FIELDS = [
     "terminated_success",
     "terminated_release",
     "terminated_lost_object",
-    "phase",
     "selected_label",
-    "ee_x",
-    "ee_y",
-    "ee_z",
+    "ee_x_cm",
+    "ee_y_cm",
+    "ee_z_cm",
     "obj_x",
     "obj_y",
     "obj_z",
@@ -118,6 +117,32 @@ STEP_LOG_FIELDS = [
     *EPISODE_LOG_FIELDS[:8],
     "step",
     *EPISODE_LOG_FIELDS[9:],
+]
+
+TRAJECTORY_FIELDS = [
+    "run_id",
+    "episode",
+    "episode_in_task",
+    "pose_id",
+    "task",
+    "object_name",
+    "place_name",
+    "seed",
+    "step",
+    "ee_x_cm",
+    "ee_y_cm",
+    "ee_z_cm",
+    "obj_x",
+    "obj_y",
+    "obj_z",
+    "place_x",
+    "place_y",
+    "place_z",
+    "obj_yaw",
+    "place_yaw",
+    "selected_label",
+    "reward",
+    "done",
 ]
 
 
@@ -284,7 +309,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--reset-settle-steps", type=int, default=20)
     parser.add_argument("--manual-close-distance", type=float, default=0.01)
     parser.add_argument("--manual-close-angle-deg", type=float, default=15)
-    parser.add_argument("--manual-release-distance", type=float, default=0.01)
+    parser.add_argument("--manual-release-distance", type=float, default=0.008)
     parser.add_argument("--manual-release-angle-deg", type=float, default=10.0)
     parser.add_argument(
         "--pre-release-hold-steps",
@@ -295,42 +320,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--release-steps-required",
         type=int,
-        default=15,
-        help="Terminate after this many env steps in released phase.",
+        default=80,
+        help="Terminate after this many env steps in released gripper state.",
     )
     parser.add_argument("--success-distance", type=float, default=0.01)
     parser.add_argument("--success-angle-deg", type=float, default=10.0)
     parser.add_argument("--success-steps-required", type=int, default=5)
 
-    parser.add_argument(
-        "--target-min-lift-height",
-        type=float,
-        default=0.025,
-        help="Minimum lift before the target actor may compete in qswitch mode.",
-    )
-    parser.add_argument(
-        "--target-q-margin",
-        type=float,
-        default=1.0,
-        help="Extra Q margin required before target actor can beat a primitive.",
-    )
-    parser.add_argument(
-        "--selection-stickiness-steps",
-        type=int,
-        default=5,
-        help="Keep the selected Q-switch policy label for this many critic steps.",
-    )
-    parser.add_argument(
-        "--selection-switch-q-margin",
-        type=float,
-        default=0.25,
-        help="Extra Q advantage required to switch away from the sticky policy label.",
-    )
-    parser.add_argument(
-        "--disable-target-phase-gate",
-        action="store_true",
-        help="Allow the target actor to compete in all manual-gripper phases.",
-    )
     parser.add_argument(
         "--include-zero-action",
         action="store_true",
@@ -346,17 +342,10 @@ def parse_args() -> argparse.Namespace:
         choices=["target", "online"],
         default="target",
     )
-    parser.add_argument(
-        "--q-value-abs-limit",
-        type=float,
-        default=5_000.0,
-    )
     args = parser.parse_args()
     if args.episodes is None:
         args.episodes = (
-            1
-            if args.pose_id is not None
-            else (100 if args.eval_suite else 1)
+            1 if args.pose_id is not None else (100 if args.eval_suite else 1)
         )
     if args.render is None:
         args.render = "none" if args.eval_suite else "human"
@@ -570,6 +559,455 @@ def vec3_components(value: Any) -> tuple[float, float, float]:
     return (float(arr[0]), float(arr[1]), float(arr[2]))
 
 
+def yaw_from_state(debug_state: dict[str, Any], *keys: str) -> float:
+    for key in keys:
+        yaw = as_scalar(debug_state.get(key))
+        if np.isfinite(yaw):
+            return yaw
+    return np.nan
+
+
+def trajectory_row_from_state(
+    *,
+    run_id: str,
+    episode: int,
+    episode_in_task: int,
+    pose_id: int | str | None,
+    task: str,
+    task_config: dict[str, str | Path],
+    seed: int | None,
+    step: int,
+    reward: float,
+    done: bool,
+    debug_state: dict[str, Any],
+) -> dict[str, Any]:
+    ee_x, ee_y, ee_z = vec3_components(debug_state.get("ee_pos"))
+    obj_x, obj_y, obj_z = vec3_components(debug_state.get("obj_pos"))
+    place_x, place_y, place_z = vec3_components(
+        debug_state.get("sampled_target_place_pos", debug_state.get("place_pos"))
+    )
+    qswitch = debug_state.get("qswitch", {})
+    if not isinstance(qswitch, dict):
+        qswitch = {}
+    return {
+        "run_id": run_id,
+        "episode": int(episode),
+        "episode_in_task": int(episode_in_task),
+        "pose_id": "" if pose_id is None else pose_id,
+        "task": task,
+        "object_name": str(task_config["object_name"]),
+        "place_name": str(task_config["place_body_name"]),
+        "seed": "" if seed is None else int(seed),
+        "step": int(step),
+        "ee_x_cm": ee_x * 100.0 if np.isfinite(ee_x) else np.nan,
+        "ee_y_cm": ee_y * 100.0 if np.isfinite(ee_y) else np.nan,
+        "ee_z_cm": ee_z * 100.0 if np.isfinite(ee_z) else np.nan,
+        "obj_x": obj_x,
+        "obj_y": obj_y,
+        "obj_z": obj_z,
+        "place_x": place_x,
+        "place_y": place_y,
+        "place_z": place_z,
+        "obj_yaw": yaw_from_state(
+            debug_state,
+            "applied_object_yaw",
+            "sampled_object_yaw",
+        ),
+        "place_yaw": yaw_from_state(
+            debug_state,
+            "applied_target_place_yaw",
+            "sampled_target_place_yaw",
+        ),
+        "selected_label": qswitch.get("selected_label", "n/a"),
+        "reward": float(reward) if np.isfinite(float(reward)) else "",
+        "done": int(bool(done)),
+    }
+
+
+def trajectory_reached_release(
+    debug_state: dict[str, Any],
+    info: dict[str, Any],
+) -> bool:
+    return bool(
+        as_scalar(debug_state.get("manual_release_event_count"), 0.0) > 0.0
+        or as_scalar(info.get("manual_release_event_count"), 0.0) > 0.0
+        or bool(info.get("terminated_release", False))
+    )
+
+
+def write_trajectory_csv(path: Path, trajectory_rows: list[dict[str, Any]]) -> None:
+    with path.open("w", newline="", encoding="utf-8") as file:
+        writer = csv.DictWriter(file, fieldnames=TRAJECTORY_FIELDS)
+        writer.writeheader()
+        for row in trajectory_rows:
+            writer.writerow({field: row.get(field, "") for field in TRAJECTORY_FIELDS})
+
+
+def finite_xyz_from_trajectory(
+    trajectory_rows: list[dict[str, Any]],
+) -> tuple[np.ndarray, np.ndarray]:
+    steps: list[int] = []
+    points: list[list[float]] = []
+    for row in trajectory_rows:
+        point = trajectory_point_meters(row)
+        if np.all(np.isfinite(point)):
+            steps.append(int(row.get("step", len(steps))))
+            points.append(point)
+    return (
+        np.asarray(steps, dtype=np.float64),
+        np.asarray(points, dtype=np.float64),
+    )
+
+
+def finite_prefixed_points_from_trajectory(
+    trajectory_rows: list[dict[str, Any]],
+    prefix: str,
+) -> np.ndarray:
+    points: list[np.ndarray] = []
+    for row in trajectory_rows:
+        point = point_from_row(row, prefix)
+        if point is not None:
+            points.append(point)
+    return np.asarray(points, dtype=np.float64)
+
+
+def trajectory_point_meters(row: dict[str, Any]) -> list[float]:
+    point_cm = [
+        as_scalar(row.get("ee_x_cm")),
+        as_scalar(row.get("ee_y_cm")),
+        as_scalar(row.get("ee_z_cm")),
+    ]
+    if np.all(np.isfinite(point_cm)):
+        return [float(value) / 100.0 for value in point_cm]
+    return [
+        as_scalar(row.get("ee_x")),
+        as_scalar(row.get("ee_y")),
+        as_scalar(row.get("ee_z")),
+    ]
+
+
+def set_equal_3d_axes(ax: Any, points: np.ndarray) -> None:
+    mins = np.min(points, axis=0)
+    maxs = np.max(points, axis=0)
+    center = (mins + maxs) / 2.0
+    radius = float(np.max(maxs - mins) / 2.0)
+    radius = max(radius, 1.5)
+    ax.set_xlim(center[0] - radius, center[0] + radius)
+    ax.set_ylim(center[1] - radius, center[1] + radius)
+    ax.set_zlim(max(0.0, center[2] - radius), center[2] + radius)
+
+
+def point_from_row(row: dict[str, Any], prefix: str) -> np.ndarray | None:
+    point = np.array(
+        [
+            as_scalar(row.get(f"{prefix}_x")),
+            as_scalar(row.get(f"{prefix}_y")),
+            as_scalar(row.get(f"{prefix}_z")),
+        ],
+        dtype=np.float64,
+    )
+    return point if np.all(np.isfinite(point)) else None
+
+
+def fmt_cm_value(value_m: Any) -> str:
+    value = as_scalar(value_m)
+    if not np.isfinite(value):
+        return "n/a"
+    return f"{value * 100.0:.2f}"
+
+
+def fmt_deg_value(value_rad: Any) -> str:
+    value = as_scalar(value_rad)
+    if not np.isfinite(value):
+        return "n/a"
+    return f"{np.rad2deg(value):.2f}"
+
+
+def save_trajectory_plot(
+    path: Path,
+    trajectory_rows: list[dict[str, Any]],
+    final_row: dict[str, Any] | None,
+) -> None:
+    if not trajectory_rows:
+        return
+    _steps, points = finite_xyz_from_trajectory(trajectory_rows)
+    if points.size == 0:
+        return
+    points_cm = points * 100.0
+    object_points = finite_prefixed_points_from_trajectory(trajectory_rows, "obj")
+    object_points_cm = object_points * 100.0 if object_points.size else object_points
+
+    os.environ.setdefault("MPLCONFIGDIR", str(Path("/tmp") / "matplotlib-cache"))
+
+    import matplotlib
+
+    matplotlib.use("Agg")
+    local_mpl_toolkits = (
+        Path(matplotlib.__file__).resolve().parent.parent / "mpl_toolkits"
+    )
+    if local_mpl_toolkits.exists():
+        import mpl_toolkits
+
+        mpl_toolkits_paths = list(getattr(mpl_toolkits, "__path__", []))
+        local_mpl_toolkits_str = str(local_mpl_toolkits)
+        if local_mpl_toolkits_str not in mpl_toolkits_paths:
+            try:
+                mpl_toolkits.__path__.insert(0, local_mpl_toolkits_str)
+            except AttributeError:
+                mpl_toolkits.__path__ = [local_mpl_toolkits_str, *mpl_toolkits_paths]
+    import matplotlib.pyplot as plt
+    from matplotlib.lines import Line2D
+
+    fig = plt.figure(figsize=(9.5, 9.5), dpi=160)
+    ax = fig.add_subplot(111, projection="3d")
+    ax.set_facecolor("#f8fafc")
+    fig.patch.set_facecolor("white")
+    ax.grid(True, color="#dbe4ef", linewidth=0.8, alpha=0.8)
+
+    first_row = trajectory_rows[0]
+    place_point = point_from_row(first_row, "place")
+    if place_point is None and final_row is not None:
+        place_point = point_from_row(final_row, "place")
+    place_header_row = (
+        first_row
+        if point_from_row(first_row, "place") is not None
+        else (final_row or first_row)
+    )
+
+    fig.suptitle(
+        "Trajektori End Effector dan Objek",
+        y=0.985,
+        fontsize=18,
+        fontweight="bold",
+    )
+    fig.text(
+        0.5,
+        0.948,
+        (
+            "Posisi objek awal: "
+            f"x={fmt_cm_value(first_row.get('obj_x'))} cm, "
+            f"y={fmt_cm_value(first_row.get('obj_y'))} cm, "
+            f"z={fmt_cm_value(first_row.get('obj_z'))} cm | "
+            f"Orientasi yaw={fmt_deg_value(first_row.get('obj_yaw'))} deg"
+        ),
+        ha="center",
+        va="center",
+        fontsize=13,
+    )
+    fig.text(
+        0.5,
+        0.920,
+        (
+            "Target place: "
+            f"x={fmt_cm_value(place_header_row.get('place_x'))} cm, "
+            f"y={fmt_cm_value(place_header_row.get('place_y'))} cm, "
+            f"z={fmt_cm_value(place_header_row.get('place_z'))} cm | "
+            f"Orientasi yaw={fmt_deg_value(place_header_row.get('place_yaw'))} deg"
+        ),
+        ha="center",
+        va="center",
+        fontsize=13,
+    )
+    fig.text(
+        0.5,
+        0.892,
+        (
+            "Final obj-place: "
+            f"{fmt_cm_value(final_row.get('obj_place_dist') if final_row else np.nan)} cm"
+        ),
+        ha="center",
+        va="center",
+        fontsize=13,
+    )
+    success = bool(as_scalar(final_row.get("success"), 0.0)) if final_row else False
+    ax.text2D(
+        0.5,
+        0.955,
+        f"Status: {'SUKSES' if success else 'GAGAL'}",
+        transform=ax.transAxes,
+        ha="center",
+        va="top",
+        fontsize=12,
+        fontweight="bold",
+        color="#15803d" if success else "#dc2626",
+    )
+
+    if len(points) >= 2:
+        ax.plot(
+            points_cm[:, 0],
+            points_cm[:, 1],
+            points_cm[:, 2],
+            color="#2563eb",
+            linewidth=3.2,
+            alpha=0.95,
+            label="EE trajectory",
+        )
+    else:
+        ax.scatter(
+            points_cm[:, 0],
+            points_cm[:, 1],
+            points_cm[:, 2],
+            color="#2563eb",
+            s=36,
+        )
+
+    scatter = ax.scatter(
+        points_cm[:, 0],
+        points_cm[:, 1],
+        points_cm[:, 2],
+        color="#2563eb",
+        s=14,
+        alpha=0.75,
+        depthshade=False,
+    )
+    scatter.set_edgecolor("none")
+    ax.scatter(
+        points_cm[0, 0],
+        points_cm[0, 1],
+        points_cm[0, 2],
+        color="#16a34a",
+        s=70,
+        marker="o",
+        label="Start EE",
+        depthshade=False,
+    )
+    ax.scatter(
+        points_cm[-1, 0],
+        points_cm[-1, 1],
+        points_cm[-1, 2],
+        color="#dc2626",
+        s=80,
+        marker="X",
+        label="End EE",
+        depthshade=False,
+    )
+
+    if object_points_cm.size:
+        if len(object_points_cm) >= 2:
+            ax.plot(
+                object_points_cm[:, 0],
+                object_points_cm[:, 1],
+                object_points_cm[:, 2],
+                color="#7c3aed",
+                linewidth=2.8,
+                alpha=0.9,
+                linestyle="--",
+                label="Object trajectory",
+            )
+        object_scatter = ax.scatter(
+            object_points_cm[:, 0],
+            object_points_cm[:, 1],
+            object_points_cm[:, 2],
+            color="#7c3aed",
+            s=16,
+            alpha=0.7,
+            depthshade=False,
+        )
+        object_scatter.set_edgecolor("none")
+        ax.scatter(
+            object_points_cm[0, 0],
+            object_points_cm[0, 1],
+            object_points_cm[0, 2],
+            color="#000000",
+            s=70,
+            marker="s",
+            label="Object initial",
+            depthshade=False,
+        )
+        ax.scatter(
+            object_points_cm[-1, 0],
+            object_points_cm[-1, 1],
+            object_points_cm[-1, 2],
+            color="#7c3aed",
+            s=75,
+            marker="D",
+            label="Object final",
+            depthshade=False,
+        )
+
+    axis_points = points_cm
+    if object_points_cm.size:
+        axis_points = np.vstack([axis_points, object_points_cm])
+    if place_point is not None and np.all(np.isfinite(place_point)):
+        axis_points = np.vstack([axis_points, (place_point * 100.0).reshape(1, 3)])
+    set_equal_3d_axes(ax, axis_points)
+    ax.set_xlabel("X (cm)", labelpad=12)
+    ax.set_ylabel("Y (cm)", labelpad=12)
+    ax.set_zlabel("Z (cm)", labelpad=16)
+    ax.view_init(elev=24, azim=-58)
+    handles = [
+        Line2D(
+            [0],
+            [0],
+            color="#2563eb",
+            linewidth=3.0,
+            label="EE trajectory",
+        ),
+        Line2D(
+            [0],
+            [0],
+            color="#7c3aed",
+            linewidth=2.6,
+            linestyle="--",
+            label="Object trajectory",
+        ),
+        Line2D(
+            [0],
+            [0],
+            marker="o",
+            color="none",
+            markerfacecolor="#16a34a",
+            markeredgecolor="#16a34a",
+            markersize=7,
+            label="Start EE",
+        ),
+        Line2D(
+            [0],
+            [0],
+            marker="X",
+            color="none",
+            markerfacecolor="#dc2626",
+            markeredgecolor="#dc2626",
+            markersize=8,
+            label="End EE",
+        ),
+    ]
+    if object_points_cm.size:
+        handles.append(
+            Line2D(
+                [0],
+                [0],
+                marker="s",
+                color="none",
+                markerfacecolor="#000000",
+                markeredgecolor="#000000",
+                markersize=7,
+                label="Object initial",
+            )
+        )
+        handles.append(
+            Line2D(
+                [0],
+                [0],
+                marker="D",
+                color="none",
+                markerfacecolor="#7c3aed",
+                markeredgecolor="#7c3aed",
+                markersize=7,
+                label="Object final",
+            )
+        )
+    ax.legend(
+        handles=handles,
+        loc="upper left",
+        bbox_to_anchor=(0.02, 0.98),
+        fontsize=11,
+    )
+    fig.subplots_adjust(left=0.03, right=0.93, bottom=0.04, top=0.84)
+    fig.savefig(path, bbox_inches="tight")
+    plt.close(fig)
+
+
 def debug_from_info(
     debug_state: dict[str, Any], info: dict[str, Any]
 ) -> dict[str, Any]:
@@ -588,7 +1026,7 @@ def debug_from_info(
         "ee_object_dist",
         "target_pose_aligned",
         "success_counter",
-        "manual_gripper_phase",
+        "manual_release_event_count",
         "object_target_local_radial_error",
         "object_target_local_height_error",
         "object_target_local_angle_error",
@@ -660,7 +1098,6 @@ def log_row_from_state(
         "terminated_success": int(terminated_success),
         "terminated_release": int(bool(info.get("terminated_release", False))),
         "terminated_lost_object": int(bool(info.get("terminated_lost_object", False))),
-        "phase": debug_state.get("manual_gripper_phase", "n/a"),
         "selected_label": qswitch.get("selected_label", "n/a"),
         "ee_x": ee_x,
         "ee_y": ee_y,
@@ -700,25 +1137,12 @@ def build_eval_qswitch_config(args: argparse.Namespace):
 
     return QSwitchConfig(
         enabled=args.mode == "qswitch",
-        include_target_during_warmup=True,
-        include_target_after_learning_starts=True,
         include_zero_action=bool(args.include_zero_action),
         epsilon_initial=0.0,
         epsilon_final=0.0,
         epsilon_decay_steps=1,
-        epsilon_random_action=False,
         q_aggregation=args.q_aggregation,
-        target_candidate_starts=0,
-        target_phase_gate=not bool(args.disable_target_phase_gate),
-        target_min_lift_height=float(args.target_min_lift_height),
-        target_q_margin=float(args.target_q_margin),
-        selection_stickiness_steps=int(args.selection_stickiness_steps),
-        selection_switch_q_margin=float(args.selection_switch_q_margin),
-        q_value_abs_limit=float(args.q_value_abs_limit),
         use_target_critic_for_selection=args.selection_critic == "target",
-        target_include_prob_final=1.0,
-        target_include_prob_ramp_steps=1,
-        bc_enabled=False,
     )
 
 
@@ -760,78 +1184,41 @@ def action_from_target_actor(
     return np.asarray(action, dtype=np.float32).reshape(1, -1)
 
 
-def action_from_target_actor_with_phase_lift(
+def action_from_target_actor_with_debug(
     model: "QSwitchSAC",
     obs: Any,
-    vec_env: Any,
     *,
     deterministic: bool,
 ) -> np.ndarray:
-    target_action = action_from_target_actor(
+    action = action_from_target_actor(
         model,
         obs,
         deterministic=deterministic,
-    )[0]
-    selected_action = np.asarray(target_action, dtype=np.float32).reshape(-1)
-    selected_label = "target_policy"
-    selection_mode = "target_actor"
-    target_phase_allowed = True
-
-    config = model.qswitch_config
-    env = first_real_env(vec_env)
-    phase = str(getattr(env, "gripper_phase", "open"))
-    lift_height = 0.0
-    try:
-        metrics = env._task_metrics()
-        lift_height = float(metrics.get("lift_height", 0.0))
-    except Exception:
-        lift_height = 0.0
-
-    if (
-        config.target_phase_gate
-        and phase == "closed"
-        and lift_height < config.target_min_lift_height
-    ):
-        selected_action = np.zeros(model.action_space.shape, dtype=np.float32)
-        selected_action[2] = 0.1
-        selected_label = "script_lift"
-        selection_mode = "target_phase_script_lift"
-        target_phase_allowed = False
-
-    selected_action = np.clip(
-        selected_action,
+    )
+    action = np.clip(
+        action,
         model.action_space.low,
         model.action_space.high,
     )
+    action_norm = float(np.linalg.norm(action))
     model._push_debug(
         {
             "enabled": 0,
             "num_candidates": 1,
-            "candidate_labels": [selected_label],
-            "candidate_sources": [
-                "scripted_lift" if selected_label == "script_lift" else "target_policy"
-            ],
-            "pf": {
-                "en": int(config.target_phase_gate),
-                "reason": selection_mode,
-                "phase": phase,
-                "lift_h": float(lift_height),
-                "min_lift_h": float(config.target_min_lift_height),
-                "insert_active": int(getattr(env, "qswitch_insert_active", False)),
-                "before": 1,
-                "after": 1,
-            },
+            "candidate_labels": ["target_policy"],
+            "candidate_sources": ["target_policy"],
+            "candidate_q_values": [np.nan],
+            "candidate_action_norms": [action_norm],
             "selected_index": 0,
-            "selected_label": selected_label,
+            "selected_label": "target_policy",
             "selected_q": np.nan,
-            "selected_action_norm": float(np.linalg.norm(selected_action)),
-            "selection_mode": selection_mode,
-            "target_phase_allowed": int(target_phase_allowed),
-            "target_included": int(selected_label == "target_policy"),
+            "selected_action_norm": action_norm,
+            "selection_mode": "target_actor",
+            "target_included": 1,
             "num_timesteps": int(model.num_timesteps),
         }
     )
-    return np.asarray(selected_action, dtype=np.float32).reshape(1, -1)
+    return np.asarray(action, dtype=np.float32).reshape(1, -1)
 
 
 def action_from_qswitch(
@@ -841,175 +1228,19 @@ def action_from_qswitch(
     *,
     deterministic_target: bool,
 ) -> np.ndarray:
-    config = model.qswitch_config
     single_obs = model._extract_single_obs(obs)
-    primitive_obs = model._primitive_obs_from_single_obs(single_obs)
     target_env = vec_env.envs[0]
-    action_shape = tuple(int(v) for v in model.action_space.shape)
-
-    candidates = []
-    primitive_candidates = []
-    phase_filter_debug: dict[str, Any] = {}
-    target_phase_debug: dict[str, Any] = {}
-
-    if model.primitive_ensemble is not None:
-        primitive_candidates = model.primitive_ensemble.candidate_actions(
-            current_obs=primitive_obs,
-            target_env=target_env,
-            expected_action_shape=action_shape,
-        )
-        primitive_candidates, phase_filter_debug = (
-            model._phase_filter_primitive_candidates(
-                candidates=primitive_candidates,
-                target_env=target_env,
-            )
-        )
-        candidates.extend(primitive_candidates)
-
-    target_phase_allowed, target_phase_debug = model._target_candidate_phase_status(
-        target_env=target_env
-    )
-    stickiness_context = model._stickiness_context_from_phase_debug(
-        phase_filter_debug=phase_filter_debug,
-        target_phase_debug=target_phase_debug,
-    )
-    model._sync_selection_stickiness_context(stickiness_context)
     target_action = action_from_target_actor(
         model,
         obs,
         deterministic=deterministic_target,
-    )[0]
-    if target_phase_allowed or not candidates:
-        from qmpher.primitives import PrimitiveCandidate
-
-        candidates.append(
-            PrimitiveCandidate(
-                label="target_policy",
-                action=np.asarray(target_action, dtype=np.float32).reshape(-1),
-                source="target_policy",
-            )
-        )
-
-    if config.include_zero_action:
-        from qmpher.primitives import PrimitiveCandidate
-
-        candidates.append(
-            PrimitiveCandidate(
-                label="zero_action",
-                action=np.zeros(action_shape, dtype=np.float32),
-                source="debug",
-            )
-        )
-
-    if not candidates:
-        return np.asarray(target_action, dtype=np.float32).reshape(1, -1)
-
-    actions = np.asarray(
-        [candidate.action for candidate in candidates], dtype=np.float32
     )
-    actions = np.clip(actions, model.action_space.low, model.action_space.high)
-    labels = [candidate.label for candidate in candidates]
-    q_values = model._candidate_q_values(obs=single_obs, candidate_actions=actions)
-    action_norms = np.linalg.norm(actions, axis=1)
-
-    finite_q = np.isfinite(q_values)
-    if np.any(finite_q):
-        ranked_q_values = np.where(finite_q, q_values, -np.inf)
-        selected_index = int(np.argmax(ranked_q_values))
-        selection_mode = "critic"
-    else:
-        selected_index = 0
-        selection_mode = "critic_all_nonfinite_fallback"
-
-    selected_label = labels[selected_index]
-    q_abs_max = (
-        float(np.max(np.abs(q_values[finite_q]))) if np.any(finite_q) else np.inf
+    selected_action, _buffer_action = model.qswitch_action(
+        obs=single_obs,
+        parent_action=target_action,
+        target_env=target_env,
     )
-    q_unstable = bool(not np.all(finite_q) or q_abs_max > config.q_value_abs_limit)
-
-    if selected_label == "target_policy":
-        non_target_index = model._best_non_target_index(
-            labels=labels,
-            q_values=q_values,
-        )
-        if q_unstable and non_target_index is not None:
-            selected_index = int(non_target_index)
-            selection_mode = "critic_unstable_primitive_fallback"
-        elif (
-            non_target_index is not None
-            and config.target_q_margin > 0.0
-            and np.isfinite(q_values[non_target_index])
-            and q_values[selected_index]
-            < q_values[non_target_index] + config.target_q_margin
-        ):
-            selected_index = int(non_target_index)
-            selection_mode = "target_margin_primitive_fallback"
-
-    selected_index, selection_mode, stickiness_debug = (
-        model._apply_selection_stickiness(
-            labels=labels,
-            q_values=q_values,
-            selected_index=selected_index,
-            selection_mode=selection_mode,
-        )
-    )
-    selected_action = actions[selected_index]
-    selected_label = labels[selected_index]
-    stickiness_applied = int(stickiness_debug.get("applied", 0))
-    sticky_challenger_label = stickiness_debug.get("challenger_label", "none")
-    sticky_challenger_q = float(stickiness_debug.get("challenger_q", np.nan))
-    sticky_previous_q = float(stickiness_debug.get("previous_q", np.nan))
-    sticky_switch_allowed = int(stickiness_debug.get("switch_allowed", 0))
-    model._commit_selection_stickiness(selected_label)
-    stickiness_debug = model._selection_stickiness_state()
-    stickiness_debug.update(
-        {
-            "applied": stickiness_applied,
-            "challenger_label": sticky_challenger_label,
-            "challenger_q": sticky_challenger_q,
-            "previous_q": sticky_previous_q,
-            "switch_allowed": sticky_switch_allowed,
-        }
-    )
-    selected_q = (
-        float(q_values[selected_index])
-        if np.isfinite(q_values[selected_index])
-        else np.nan
-    )
-    debug = {
-        "enabled": int(config.enabled),
-        "num_candidates": int(len(candidates)),
-        "candidate_labels": labels,
-        "candidate_q_values": q_values.tolist(),
-        "candidate_sources": [candidate.source for candidate in candidates],
-        "primitive_errors": (
-            list(model.primitive_ensemble.last_errors)
-            if model.primitive_ensemble is not None
-            else []
-        ),
-        "pf": phase_filter_debug,
-        "tp_phase": target_phase_debug,
-        "selected_index": int(selected_index),
-        "selected_label": selected_label,
-        "selected_q": selected_q,
-        "epsilon": 0.0,
-        "selection_mode": selection_mode,
-        "num_timesteps": int(model.num_timesteps),
-        "target_phase_allowed": int(target_phase_allowed),
-        "target_included": int("target_policy" in labels),
-        "q_abs_max": q_abs_max,
-        "q_unstable": int(q_unstable),
-        "q_value_abs_limit": float(config.q_value_abs_limit),
-        "target_q_margin": float(config.target_q_margin),
-        "stickiness_applied": int(stickiness_debug.get("applied", 0)),
-        "sticky_previous_label": stickiness_debug.get("previous_label", "none"),
-        "sticky_steps_left": int(stickiness_debug.get("steps_left", 0)),
-        "sticky_context": stickiness_debug.get("context", "none"),
-        "sticky_configured_steps": int(stickiness_debug.get("configured_steps", 0)),
-        "sticky_switch_q_margin": float(stickiness_debug.get("switch_q_margin", 0.0)),
-    }
-    model._push_debug(debug)
-    return np.asarray(selected_action, dtype=np.float32).reshape(1, -1)
+    return selected_action
 
 
 def fmt_float(value: Any, digits: int = 3) -> str:
@@ -1037,10 +1268,6 @@ def print_step_summary(
     selected = qswitch.get("selected_label", "target_policy")
     selected_q = qswitch.get("selected_q", np.nan)
     selected_action_norm = qswitch.get("selected_action_norm", np.nan)
-    phase_filter = qswitch.get("pf", {})
-    if not isinstance(phase_filter, dict):
-        phase_filter = {}
-    phase = debug_state.get("manual_gripper_phase", "n/a")
     ee_obj_dist = debug_state.get("ee_obj_dist", debug_state.get("ee_object_dist"))
     obj_target_dist = debug_state.get(
         "obj_target_dist", debug_state.get("object_target_dist")
@@ -1053,10 +1280,7 @@ def print_step_summary(
         if obj_target_angle_rad is not None
         else np.nan
     )
-    lift_height = debug_state.get("lift_height", phase_filter.get("lift_h"))
-    insert_active = debug_state.get(
-        "qswitch_insert_active", phase_filter.get("insert_active", 0)
-    )
+    lift_height = debug_state.get("lift_height")
     aligned = int(bool(debug_state.get("target_pose_aligned", False)))
     success_counter = debug_state.get("success_counter", 0)
 
@@ -1066,10 +1290,9 @@ def print_step_summary(
                 f"ep {episode}",
                 f"step {step}",
                 f"reward {fmt_float(reward)}",
-                f"phase {phase}",
                 f"sel {selected}",
-                f"insert {insert_active}",
                 f"q {fmt_float(selected_q, 2)}",
+                f"|a| {fmt_float(selected_action_norm, 2)}",
                 f"ee-obj {fmt_float(ee_obj_dist)}",
                 f"obj-tgt {fmt_float(obj_target_dist)}",
                 f"ang {fmt_float(obj_target_angle_deg, 1)}deg",
@@ -1096,6 +1319,7 @@ def run_task_episodes(
     eval_pose_rows: list[dict[str, float | int]] | None,
     episode_writer: csv.DictWriter,
     step_writer: csv.DictWriter | None,
+    trajectory_dir: Path,
 ) -> list[dict[str, Any]]:
     env = make_env(args, task_config)
     primitive_ensemble = build_primitives(args) if args.mode == "qswitch" else None
@@ -1130,13 +1354,30 @@ def run_task_episodes(
                 setter(pose_row)
             obs = env.reset()
             final_row: dict[str, Any] | None = None
+            trajectory_rows: list[dict[str, Any]] = []
+            trajectory_recording_active = True
+            reset_debug_state = get_debug_state(env)
+            trajectory_rows.append(
+                trajectory_row_from_state(
+                    run_id=run_id,
+                    episode=global_episode,
+                    episode_in_task=local_episode_idx + 1,
+                    pose_id=pose_id,
+                    task=task,
+                    task_config=task_config,
+                    seed=seed,
+                    step=0,
+                    reward=np.nan,
+                    done=False,
+                    debug_state=reset_debug_state,
+                )
+            )
 
             for step_idx in range(1, max_steps + 1):
                 if args.mode == "target":
-                    action = action_from_target_actor_with_phase_lift(
+                    action = action_from_target_actor_with_debug(
                         model,
                         obs,
-                        env,
                         deterministic=deterministic_target,
                     )
                 else:
@@ -1170,6 +1411,24 @@ def run_task_episodes(
                     place_success_distance=float(args.place_success_distance),
                 )
                 final_row = row
+                if trajectory_recording_active:
+                    trajectory_rows.append(
+                        trajectory_row_from_state(
+                            run_id=run_id,
+                            episode=global_episode,
+                            episode_in_task=local_episode_idx + 1,
+                            pose_id=pose_id,
+                            task=task,
+                            task_config=task_config,
+                            seed=seed,
+                            step=step_idx,
+                            reward=reward,
+                            done=done,
+                            debug_state=debug_state,
+                        )
+                    )
+                    if trajectory_reached_release(debug_state, info):
+                        trajectory_recording_active = False
 
                 if step_writer is not None:
                     step_writer.writerow(
@@ -1196,10 +1455,24 @@ def run_task_episodes(
                     {field: final_row.get(field, "") for field in EPISODE_LOG_FIELDS}
                 )
                 rows.append(final_row)
+                pose_suffix = f"_pose{pose_id}" if pose_id is not None else ""
+                file_stem = (
+                    f"episode_{global_episode:03d}_{task}"
+                    f"{pose_suffix}_{str(task_config['object_name'])}"
+                )
+                write_trajectory_csv(
+                    trajectory_dir / f"{file_stem}.csv",
+                    trajectory_rows,
+                )
+                save_trajectory_plot(
+                    trajectory_dir / f"{file_stem}.png",
+                    trajectory_rows,
+                    final_row,
+                )
                 print(
                     f"[EP] {global_episode:03d} task={task} "
                     f"success={final_row['success']} steps={final_row['steps']} "
-                    f"obj-target={fmt_float(final_row['obj_target_dist'])}",
+                    f"obj-place={fmt_float(final_row['obj_place_dist'])}",
                     flush=True,
                 )
     finally:
@@ -1268,6 +1541,8 @@ def main() -> None:
         else resolve_latest_model(args.run_root)
     )
     log_dir = create_eval_log_dir(args.eval_log_root)
+    trajectory_dir = log_dir / "trajektori"
+    trajectory_dir.mkdir(parents=True, exist_ok=True)
     run_id = log_dir.name
     all_eval_pose_rows = load_eval_pose_rows(args.eval_pose_csv)
     eval_pose_rows = select_eval_pose_rows(all_eval_pose_rows, args.pose_id)
@@ -1315,6 +1590,7 @@ def main() -> None:
             f"yaw=({row['obj_yaw']:.6f}, {row['place_yaw']:.6f})"
         )
     print(f"[OK] Logs  : {log_dir}")
+    print(f"[OK] Traj  : {trajectory_dir}")
     if args.eval_suite:
         counts = {task: schedule.count(task) for task in sorted(TASK_CONFIGS)}
         print(f"[OK] Suite : {counts}")
@@ -1357,6 +1633,7 @@ def main() -> None:
                             eval_pose_rows=eval_pose_rows,
                             episode_writer=episode_writer,
                             step_writer=step_writer,
+                            trajectory_dir=trajectory_dir,
                         )
                         all_rows.extend(rows)
                         episode_cursor += episode_count
@@ -1374,6 +1651,7 @@ def main() -> None:
                         eval_pose_rows=eval_pose_rows,
                         episode_writer=episode_writer,
                         step_writer=step_writer,
+                        trajectory_dir=trajectory_dir,
                     )
                     all_rows.extend(rows)
     except KeyboardInterrupt:

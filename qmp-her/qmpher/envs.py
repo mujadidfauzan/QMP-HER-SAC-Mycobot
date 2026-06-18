@@ -48,14 +48,14 @@ class QMPGraspInsertEnv(MujocoEnv, utils.EzPickle):
         close_angle_deg: float = 10.0,
         release_distance: float = 0.01,
         release_angle_deg: float = 10.0,
-        pre_release_hold_steps: int = 20,
+        pre_release_hold_steps: int = 0,
         release_steps_required: int = 5,
         success_steps_required: int = 5,
         success_distance: float = 0.01,
         success_angle_deg: float = 10.0,
         her_success_reward: float = 0.0,
         her_failure_reward: float = -1.0,
-        max_episode_steps: int = 250,
+        max_episode_steps: int = 500,
         terminate_lost_object_distance: float = 0.08,
         cartesian_action_scale: float = 0.01,
         cartesian_rotation_scale_deg: float = 10.0,
@@ -153,6 +153,14 @@ class QMPGraspInsertEnv(MujocoEnv, utils.EzPickle):
             camera_name="watching",
             **kwargs,
         )
+        watching_camera_id = mujoco.mj_name2id(
+            self.model, mujoco.mjtObj.mjOBJ_CAMERA, "watching"
+        )
+        if watching_camera_id >= 0:
+            self.mujoco_renderer.default_cam_config = {
+                "type": int(mujoco.mjtCamera.mjCAMERA_FIXED),
+                "fixedcamid": int(watching_camera_id),
+            }
 
         self.object_names = [self.object_name]
         self.object_info = {self.object_name: self._build_object_info(self.object_name)}
@@ -225,8 +233,7 @@ class QMPGraspInsertEnv(MujocoEnv, utils.EzPickle):
         self.release_steps = 0
         self.release_event_count = 0
         self.success_counter = 0
-        self.qswitch_insert_active = False
-        self.gripper_phase = "open"
+        self.gripper_mode = "open"
         self.gripper_state = "open"
         self.last_manual_event = "init"
         self.last_action = np.zeros(self.action_space.shape, dtype=np.float32)
@@ -556,8 +563,6 @@ class QMPGraspInsertEnv(MujocoEnv, utils.EzPickle):
         action = np.clip(action, self.action_space.low, self.action_space.high)
         target_pos, target_quat = self._compute_ik_target(action)
 
-        # print(f"Target Pos : {target_pos}, Target Quat : {target_quat}", flush=True)
-
         ik_result = self._ik_solver.solve(
             target_pos,
             target_quat,
@@ -577,9 +582,8 @@ class QMPGraspInsertEnv(MujocoEnv, utils.EzPickle):
         target_ctrl = self.data.ctrl.copy()
         current_arm_ctrl = self.data.ctrl[self._arm_ctrl_indices].copy()
 
-        # PENTING:
-        # Pakai q_rad meskipun ik_result.success False,
-        # sama seperti GraspingEnvIK.
+        # Tetap pakai solusi terbaik dari IK walaupun belum konvergen penuh.
+        # Ini menjaga kontrol robot tetap bergerak halus dari step ke step.
         desired_arm_ctrl = ik_result.q_rad.copy()
 
         if self._max_joint_ctrl_delta_rad > 0.0:
@@ -596,19 +600,14 @@ class QMPGraspInsertEnv(MujocoEnv, utils.EzPickle):
 
         self.last_action = action.astype(np.float32)
 
-        # Untuk test awal, commit target seperti GraspingEnvIK.
-        # Ini membuat smooth target bisa bergerak step-by-step.
+        # Simpan target IK terbaru sebagai titik awal action berikutnya.
         self._ik_target_pos = target_pos.copy()
         self._ik_target_quat = target_quat.copy()
 
         self._last_ik_result = ik_result
 
-        if ik_result.success:
-            # print("IK Sukses", flush=True)
-            pass
-        else:
+        if not ik_result.success:
             self._ik_failure_count += 1
-            # print("IK Gagal, tapi tetap apply q_rad best-effort", flush=True)
 
         return action, target_ctrl, ik_result
 
@@ -623,7 +622,7 @@ class QMPGraspInsertEnv(MujocoEnv, utils.EzPickle):
         ctrl[self.gripR_act_id] = self._gripper_closed_target[1]
 
     def _apply_manual_gripper_to_ctrl(self, ctrl: np.ndarray) -> None:
-        if self.gripper_phase in {"open", "released"}:
+        if self.gripper_mode in {"open", "released"}:
             self._set_open_gripper_target(ctrl)
         else:
             self._set_closed_gripper_target(ctrl)
@@ -861,7 +860,6 @@ class QMPGraspInsertEnv(MujocoEnv, utils.EzPickle):
         )
         dot = np.abs(np.sum(achieved_quat * desired_quat, axis=1))
         angle_error = 2.0 * np.arccos(np.clip(dot, -1.0, 1.0))
-        # print(f"Pos Error : {pos_error}, Angle Error : {angle_error}", flush=True)
         success = np.logical_and(
             pos_error < self._success_distance,
             angle_error < self._success_angle_rad,
@@ -928,14 +926,14 @@ class QMPGraspInsertEnv(MujocoEnv, utils.EzPickle):
 
         return float(reward.item()) if single else reward
 
-    def _update_manual_gripper_phase(self, metrics: dict[str, Any]) -> str:
-        if self.gripper_phase == "released":
+    def _update_manual_gripper_mode(self, metrics: dict[str, Any]) -> str:
+        if self.gripper_mode == "released":
             self.last_manual_event = "released_hold"
             return "released_hold"
 
-        if self.gripper_phase == "pre_release_hold":
+        if self.gripper_mode == "pre_release_hold":
             if self.pre_release_hold_steps >= self._pre_release_hold_steps_required:
-                self.gripper_phase = "released"
+                self.gripper_mode = "released"
                 self.release_steps = 0
                 self.release_event_count += 1
                 self.last_manual_event = "release_after_pre_hold"
@@ -951,14 +949,14 @@ class QMPGraspInsertEnv(MujocoEnv, utils.EzPickle):
             else float(metrics["ee_obj_angle"]) <= self._close_angle_rad
         )
         if (
-            self.gripper_phase == "open"
+            self.gripper_mode == "open"
             and float(metrics["ee_obj_dist"]) <= self._close_distance
             and close_angle_ok
         ):
-            self.gripper_phase = "closed"
+            self.gripper_mode = "closed"
             event = "close_near_object"
 
-        if self.gripper_phase == "closed" and (
+        if self.gripper_mode == "closed" and (
             bool(metrics["target_pose_aligned"])
             or (
                 float(metrics["target_dist"]) <= self._release_distance
@@ -966,11 +964,11 @@ class QMPGraspInsertEnv(MujocoEnv, utils.EzPickle):
             )
         ):
             if self._pre_release_hold_steps_required > 0:
-                self.gripper_phase = "pre_release_hold"
+                self.gripper_mode = "pre_release_hold"
                 self.pre_release_hold_steps = 0
                 event = "start_pre_release_hold"
             else:
-                self.gripper_phase = "released"
+                self.gripper_mode = "released"
                 self.release_steps = 0
                 self.release_event_count += 1
                 event = "release_on_target_align"
@@ -986,8 +984,7 @@ class QMPGraspInsertEnv(MujocoEnv, utils.EzPickle):
         self.release_steps = 0
         self.release_event_count = 0
         self.success_counter = 0
-        self.qswitch_insert_active = False
-        self.gripper_phase = "open"
+        self.gripper_mode = "open"
         self.gripper_state = "open"
         self.last_manual_event = "reset_open"
         self.last_action = np.zeros(self.action_space.shape, dtype=np.float32)
@@ -1078,11 +1075,12 @@ class QMPGraspInsertEnv(MujocoEnv, utils.EzPickle):
 
     def step(self, action):
         self.current_step += 1
-        # print(f"Step : {self.current_step }")
-        # print(f"Action di QMP ENV : {np.round(np.asarray(action).reshape(-1), 6)}")
+
+        # Manual gripper mengubah status open/closed/released berdasarkan jarak
+        # objek. Policy QMP-HER tetap hanya mengontrol gerak Cartesian 6-DoF.
         pre_metrics = self._task_metrics()
-        manual_event = self._update_manual_gripper_phase(pre_metrics)
-        if self.gripper_phase == "pre_release_hold":
+        manual_event = self._update_manual_gripper_mode(pre_metrics)
+        if self.gripper_mode == "pre_release_hold":
             self._reset_ik_state()
             action = np.zeros(self.action_space.shape, dtype=np.float32)
         action, target_ctrl, _ik_result = self._ik_action_to_target_ctrl(action)
@@ -1101,43 +1099,36 @@ class QMPGraspInsertEnv(MujocoEnv, utils.EzPickle):
 
         metrics = self._task_metrics()
         target_pose_aligned = bool(metrics["target_pose_aligned"])
-        # print(
-        #     f"Object-Target Dist: {metrics['target_dist']:.4f}, Angle: {np.rad2deg(metrics['target_angle']):.2f} deg, Pose Aligned: {target_pose_aligned}, Manual Event: {manual_event}"
-        # )
-        # print(f"Objek pos {metrics['obj_pos']}, Target pos {metrics['target_pos']}")
         if target_pose_aligned:
             self.success_counter += 1
         else:
             self.success_counter = 0
 
-        if self.gripper_phase == "pre_release_hold":
+        if self.gripper_mode == "pre_release_hold":
             self.pre_release_hold_steps += 1
 
-        if self.gripper_phase == "released":
+        if self.gripper_mode == "released":
             self.release_steps += 1
 
         reward, reward_info = self._get_rew(metrics)
         place_pos, _place_quat = self._get_place_site_pose()
         obj_place_dist = float(np.linalg.norm(metrics["obj_pos"] - place_pos))
         terminated_success = bool(
-            self.gripper_phase == "released"
+            self.gripper_mode == "released"
             and self.success_counter >= self._success_steps_required
         )
         terminated_release = bool(
-            self.gripper_phase == "released"
+            self.gripper_mode == "released"
             and self.release_steps >= self._release_steps_required
         )
         terminated_lost_object = bool(
-            self.gripper_phase in {"closed", "pre_release_hold"}
+            self.gripper_mode in {"closed", "pre_release_hold"}
             and float(metrics["ee_obj_dist"]) >= self._terminate_lost_object_distance
             and not target_pose_aligned
         )
+
         terminated = terminated_release or terminated_lost_object
-        # print(
-        #     f"Terminated Lost Object: {terminated_lost_object} or Terminated Success: {terminated_success}"
-        # )
         truncated = self.current_step >= self.max_episode_steps
-        # print(f"Truncated: {truncated}")
         reward_info.update(
             {
                 "ee_pos": np.asarray(metrics["ee_pos"], dtype=np.float64).copy(),
@@ -1153,7 +1144,7 @@ class QMPGraspInsertEnv(MujocoEnv, utils.EzPickle):
                 "terminated_success": int(terminated_success),
                 "terminated_release": int(terminated_release),
                 "terminated_lost_object": int(terminated_lost_object),
-                "manual_gripper_phase": self.gripper_phase,
+                "manual_gripper_mode": self.gripper_mode,
                 "manual_gripper_event": manual_event,
                 "manual_pre_release_hold_steps": int(self.pre_release_hold_steps),
                 "manual_pre_release_hold_steps_required": int(
@@ -1188,7 +1179,7 @@ class QMPGraspInsertEnv(MujocoEnv, utils.EzPickle):
         self,
         metrics: dict[str, Any],
     ) -> tuple[float, dict[str, Any]]:
-        released = self.gripper_phase == "released"
+        released = self.gripper_mode == "released"
         target_dist = float(metrics["target_dist"])
         target_angle = float(metrics["target_angle"])
         lift_height = float(metrics["lift_height"])
@@ -1202,12 +1193,9 @@ class QMPGraspInsertEnv(MujocoEnv, utils.EzPickle):
         her_sparse_reward = float(
             self.compute_reward(self._get_achieved_goal(), self._get_desired_goal(), {})
         )
-        # print(f"HER Sparse Reward: {her_sparse_reward:.4f}")
         self.best_object_target_dist = min(self.best_object_target_dist, target_dist)
         target_pose_aligned = bool(metrics["target_pose_aligned"])
 
-        self.best_object_target_dist = min(self.best_object_target_dist, target_dist)
-        target_pose_aligned = bool(metrics["target_pose_aligned"])
         return her_sparse_reward, {
             "ee_object_dist": float(metrics["ee_obj_dist"]),
             "ee_object_rot_error": float(metrics["ee_obj_angle"]),
@@ -1219,7 +1207,7 @@ class QMPGraspInsertEnv(MujocoEnv, utils.EzPickle):
             "target_pose_aligned": int(target_pose_aligned),
             "is_success": int(target_pose_aligned),
             "success_counter": int(self.success_counter),
-            "gripper_closed": int(self.gripper_phase in {"closed", "pre_release_hold"}),
+            "gripper_closed": int(self.gripper_mode in {"closed", "pre_release_hold"}),
             "gripper_released": int(released),
             "ik_success": (
                 None
@@ -1244,7 +1232,7 @@ class QMPGraspInsertEnv(MujocoEnv, utils.EzPickle):
             [
                 (
                     1.0
-                    if self.gripper_phase in {"closed", "pre_release_hold", "released"}
+                    if self.gripper_mode in {"closed", "pre_release_hold", "released"}
                     else 0.0
                 )
             ],
@@ -1376,8 +1364,7 @@ class QMPGraspInsertEnv(MujocoEnv, utils.EzPickle):
             "initial_object_target_dist": float(self.initial_object_target_dist),
             "best_object_target_dist": float(self.best_object_target_dist),
             "gripper_state": self.gripper_state,
-            "manual_gripper_phase": self.gripper_phase,
-            "qswitch_insert_active": int(bool(self.qswitch_insert_active)),
+            "manual_gripper_mode": self.gripper_mode,
             "manual_gripper_event": self.last_manual_event,
             "manual_pre_release_hold_steps": int(self.pre_release_hold_steps),
             "manual_pre_release_hold_steps_required": int(

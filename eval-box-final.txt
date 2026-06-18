@@ -1,0 +1,58 @@
+[OK] Model : /home/fauzan/SAC-QMP/qmp-her/runs/bismillah/models/q_switch_sac_2500000_steps.zip
+[OK] Render: none
+[OK] Mode  : target
+[OK] Poses : /home/fauzan/SAC-QMP/qmp-her/eval_pose_pairs.csv (100/100)
+[OK] Logs  : /home/fauzan/SAC-QMP/logs/eval/2026-05-18_03
+[OK] Traj  : /home/fauzan/SAC-QMP/logs/eval/2026-05-18_03/trajektori
+[EP] 001 task=cylinder success=1 steps=201 obj-place=0.004
+[EP] 002 task=cylinder success=1 steps=157 obj-place=0.002
+[EP] 003 task=cylinder success=1 steps=164 obj-place=0.004
+[EP] 004 task=cylinder success=0 steps=149 obj-place=0.012
+[EP] 005 task=cylinder success=1 steps=161 obj-place=0.005
+[EP] 006 task=cylinder success=1 steps=162 obj-place=0.004
+[EP] 007 task=cylinder success=1 steps=152 obj-place=0.002
+[EP] 008 task=cylinder success=1 steps=151 obj-place=0.005
+[EP] 009 task=cylinder success=1 steps=167 obj-place=0.003
+[EP] 010 task=cylinder success=0 steps=166 obj-place=0.025
+[EP] 011 task=cylinder success=0 steps=152 obj-place=0.015
+[EP] 012 task=cylinder success=0 steps=250 obj-place=0.081
+[EP] 013 task=cylinder success=0 steps=250 obj-place=0.113
+[EP] 014 task=cylinder success=0 steps=250 obj-place=0.521
+[EP] 015 task=cylinder success=1 steps=150 obj-place=0.005
+[EP] 016 task=cylinder success=0 steps=250 obj-place=0.146
+[EP] 017 task=cylinder success=1 steps=155 obj-place=0.004
+[EP] 018 task=cylinder success=0 steps=250 obj-place=0.168
+[EP] 019 task=cylinder success=1 steps=195 obj-place=0.005
+[EP] 020 task=cylinder success=0 steps=250 obj-place=0.180
+[EP] 021 task=cylinder success=0 steps=158 obj-place=0.025
+[EP] 022 task=cylinder success=0 steps=174 obj-place=0.009
+[EP] 023 task=cylinder success=0 steps=144 obj-place=0.026
+[EP] 024 task=cylinder success=1 steps=158 obj-place=0.004
+[EP] 025 task=cylinder success=1 steps=159 obj-place=0.003
+[EP] 026 task=cylinder success=1 steps=161 obj-place=0.002
+[EP] 027 task=cylinder success=1 steps=155 obj-place=0.004
+[EP] 028 task=cylinder success=0 steps=250 obj-place=0.035
+[EP] 029 task=cylinder success=1 steps=152 obj-place=0.003
+[EP] 030 task=cylinder success=1 steps=160 obj-place=0.003
+[EP] 031 task=cylinder success=1 steps=159 obj-place=0.004
+[EP] 032 task=cylinder success=1 steps=169 obj-place=0.005
+[EP] 033 task=cylinder success=0 steps=250 obj-place=0.138
+[EP] 034 task=cylinder success=1 steps=153 obj-place=0.004
+[EP] 035 task=cylinder success=1 steps=152 obj-place=0.003
+[EP] 036 task=cylinder success=1 steps=152 obj-place=0.004
+[EP] 037 task=cylinder success=1 steps=164 obj-place=0.003
+[EP] 038 task=cylinder success=0 steps=186 obj-place=0.025
+[EP] 039 task=cylinder success=0 steps=147 obj-place=0.027
+[EP] 040 task=cylinder success=0 steps=250 obj-place=2.372
+[EP] 041 task=cylinder success=1 steps=152 obj-place=0.003
+[EP] 042 task=cylinder success=1 steps=159 obj-place=0.004
+[EP] 043 task=cylinder success=1 steps=162 obj-place=0.003
+[EP] 044 task=cylinder success=1 steps=172 obj-place=0.002
+[EP] 045 task=cylinder success=1 steps=164 obj-place=0.004
+[EP] 046 task=cylinder success=1 steps=158 obj-place=0.003
+[EP] 047 task=cylinder success=1 steps=164 obj-place=0.002
+[EP] 048 task=cylinder success=1 steps=154 obj-place=0.003
+[EP] 049 task=cylinder success=1 steps=165 obj-place=0.005
+[EP] 050 task=cylinder success=1 steps=163 obj-place=0.003
+[DONE] episodes=50 success=33 rate=0.660
+[DONE] logs=/home/fauzan/SAC-QMP/logs/eval/2026-05-18_03

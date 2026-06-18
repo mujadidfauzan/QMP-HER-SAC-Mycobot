@@ -1,0 +1,40 @@
+{
+  "pose_id": "apriltag",
+  "obj_x": 0.212246107520409,
+  "obj_y": -0.04574066977307895,
+  "obj_z": 0.025,
+  "place_x": 0.17260177942478103,
+  "place_y": 0.04289226099120315,
+  "place_z": 0.0,
+  "obj_yaw": 0.060493674471880254,
+  "place_yaw": 0.04123813974694013,
+  "raw": {
+    "object_pos": [
+      0.212246107520409,
+      -0.04574066977307895,
+      0.0012413269918315271
+    ],
+    "place_pos": [
+      0.20260177942478103,
+      0.027892260991203146,
+      -0.033325795544328594
+    ],
+    "place_pos_with_tag_offset": [
+      0.17260177942478103,
+      0.04289226099120315,
+      -0.033325795544328594
+    ],
+    "place_tag_x_offset": -0.03,
+    "place_tag_y_offset": 0.015,
+    "object_yaw_raw_deg": -3.466032234477029,
+    "place_yaw_raw_deg": -2.362771362470356,
+    "object_yaw_sim_deg": 3.466032234477028,
+    "place_yaw_sim_deg": 2.362771362470358,
+    "vision_yaw_inverted": true,
+    "object_samples": 30,
+    "place_samples": 30,
+    "object_tag_id": 2,
+    "place_tag_id": 8,
+    "base_tag_id": 10
+  }
+}

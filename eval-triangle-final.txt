@@ -1,0 +1,57 @@
+[OK] Model : /home/fauzan/SAC-QMP/qmp-her/runs/bismillah/models/q_switch_sac_2500000_steps.zip
+[OK] Render: none
+[OK] Mode  : target
+[OK] Poses : /home/fauzan/SAC-QMP/qmp-her/eval_pose_pairs.csv (100/100)
+[OK] Logs  : /home/fauzan/SAC-QMP/logs/eval/2026-05-18_12
+[EP] 001 task=triangle success=1 steps=210 obj-target=0.038
+[EP] 002 task=triangle success=1 steps=155 obj-target=0.037
+[EP] 003 task=triangle success=0 steps=163 obj-target=0.027
+[EP] 004 task=triangle success=1 steps=146 obj-target=0.037
+[EP] 005 task=triangle success=0 steps=162 obj-target=0.028
+[EP] 006 task=triangle success=1 steps=163 obj-target=0.037
+[EP] 007 task=triangle success=1 steps=154 obj-target=0.032
+[EP] 008 task=triangle success=1 steps=147 obj-target=0.030
+[EP] 009 task=triangle success=1 steps=168 obj-target=0.037
+[EP] 010 task=triangle success=0 steps=250 obj-target=0.170
+[EP] 011 task=triangle success=1 steps=154 obj-target=0.030
+[EP] 012 task=triangle success=0 steps=153 obj-target=0.038
+[EP] 013 task=triangle success=1 steps=152 obj-target=0.037
+[EP] 014 task=triangle success=0 steps=154 obj-target=0.024
+[EP] 015 task=triangle success=1 steps=149 obj-target=0.037
+[EP] 016 task=triangle success=1 steps=153 obj-target=0.038
+[EP] 017 task=triangle success=1 steps=152 obj-target=0.036
+[EP] 018 task=triangle success=1 steps=164 obj-target=0.037
+[EP] 019 task=triangle success=0 steps=199 obj-target=0.022
+[EP] 020 task=triangle success=1 steps=176 obj-target=0.037
+[EP] 021 task=triangle success=1 steps=151 obj-target=0.038
+[EP] 022 task=triangle success=0 steps=168 obj-target=0.017
+[EP] 023 task=triangle success=1 steps=146 obj-target=0.038
+[EP] 024 task=triangle success=0 steps=162 obj-target=0.038
+[EP] 025 task=triangle success=1 steps=155 obj-target=0.037
+[EP] 026 task=triangle success=1 steps=161 obj-target=0.037
+[EP] 027 task=triangle success=1 steps=154 obj-target=0.037
+[EP] 028 task=triangle success=0 steps=173 obj-target=0.029
+[EP] 029 task=triangle success=0 steps=150 obj-target=0.037
+[EP] 030 task=triangle success=1 steps=158 obj-target=0.038
+[EP] 031 task=triangle success=1 steps=157 obj-target=0.037
+[EP] 032 task=triangle success=1 steps=173 obj-target=0.036
+[EP] 033 task=triangle success=1 steps=174 obj-target=0.037
+[EP] 034 task=triangle success=1 steps=153 obj-target=0.037
+[EP] 035 task=triangle success=1 steps=151 obj-target=0.038
+[EP] 036 task=triangle success=1 steps=152 obj-target=0.037
+[EP] 037 task=triangle success=1 steps=164 obj-target=0.037
+[EP] 038 task=triangle success=1 steps=168 obj-target=0.037
+[EP] 039 task=triangle success=0 steps=250 obj-target=0.098
+[EP] 040 task=triangle success=0 steps=152 obj-target=0.022
+[EP] 041 task=triangle success=1 steps=158 obj-target=0.030
+[EP] 042 task=triangle success=1 steps=158 obj-target=0.037
+[EP] 043 task=triangle success=1 steps=178 obj-target=0.037
+[EP] 044 task=triangle success=1 steps=170 obj-target=0.037
+[EP] 045 task=triangle success=1 steps=161 obj-target=0.038
+[EP] 046 task=triangle success=0 steps=154 obj-target=0.029
+[EP] 047 task=triangle success=0 steps=250 obj-target=0.927
+[EP] 048 task=triangle success=1 steps=155 obj-target=0.037
+[EP] 049 task=triangle success=1 steps=163 obj-target=0.038
+[EP] 050 task=triangle success=0 steps=250 obj-target=0.156
+[DONE] episodes=50 success=35 rate=0.700
+[DONE] logs=/home/fauzan/SAC-QMP/logs/eval/2026-05-18_12

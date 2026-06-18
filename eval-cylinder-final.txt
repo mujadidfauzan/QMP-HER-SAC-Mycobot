@@ -1,0 +1,57 @@
+[OK] Model : /home/fauzan/SAC-QMP/qmp-her/runs/bismillah/models/q_switch_sac_2500000_steps.zip
+[OK] Render: none
+[OK] Mode  : target
+[OK] Poses : /home/fauzan/SAC-QMP/qmp-her/eval_pose_pairs.csv (100/100)
+[OK] Logs  : /home/fauzan/SAC-QMP/logs/eval/2026-05-18_07
+[EP] 001 task=cylinder success=1 steps=201 obj-target=0.037
+[EP] 002 task=cylinder success=1 steps=157 obj-target=0.033
+[EP] 003 task=cylinder success=1 steps=164 obj-target=0.036
+[EP] 004 task=cylinder success=0 steps=149 obj-target=0.025
+[EP] 005 task=cylinder success=1 steps=161 obj-target=0.037
+[EP] 006 task=cylinder success=1 steps=162 obj-target=0.037
+[EP] 007 task=cylinder success=1 steps=152 obj-target=0.036
+[EP] 008 task=cylinder success=1 steps=151 obj-target=0.037
+[EP] 009 task=cylinder success=1 steps=167 obj-target=0.037
+[EP] 010 task=cylinder success=0 steps=166 obj-target=0.010
+[EP] 011 task=cylinder success=0 steps=152 obj-target=0.022
+[EP] 012 task=cylinder success=0 steps=250 obj-target=0.090
+[EP] 013 task=cylinder success=0 steps=250 obj-target=0.120
+[EP] 014 task=cylinder success=0 steps=250 obj-target=0.523
+[EP] 015 task=cylinder success=1 steps=150 obj-target=0.037
+[EP] 016 task=cylinder success=0 steps=250 obj-target=0.152
+[EP] 017 task=cylinder success=1 steps=155 obj-target=0.037
+[EP] 018 task=cylinder success=0 steps=250 obj-target=0.173
+[EP] 019 task=cylinder success=1 steps=195 obj-target=0.037
+[EP] 020 task=cylinder success=0 steps=250 obj-target=0.185
+[EP] 021 task=cylinder success=0 steps=158 obj-target=0.013
+[EP] 022 task=cylinder success=0 steps=174 obj-target=0.027
+[EP] 023 task=cylinder success=0 steps=144 obj-target=0.013
+[EP] 024 task=cylinder success=1 steps=158 obj-target=0.037
+[EP] 025 task=cylinder success=1 steps=159 obj-target=0.037
+[EP] 026 task=cylinder success=1 steps=161 obj-target=0.036
+[EP] 027 task=cylinder success=1 steps=155 obj-target=0.037
+[EP] 028 task=cylinder success=0 steps=250 obj-target=0.014
+[EP] 029 task=cylinder success=1 steps=152 obj-target=0.034
+[EP] 030 task=cylinder success=1 steps=160 obj-target=0.037
+[EP] 031 task=cylinder success=1 steps=159 obj-target=0.037
+[EP] 032 task=cylinder success=1 steps=169 obj-target=0.037
+[EP] 033 task=cylinder success=0 steps=250 obj-target=0.143
+[EP] 034 task=cylinder success=1 steps=153 obj-target=0.037
+[EP] 035 task=cylinder success=1 steps=152 obj-target=0.037
+[EP] 036 task=cylinder success=1 steps=152 obj-target=0.037
+[EP] 037 task=cylinder success=1 steps=164 obj-target=0.037
+[EP] 038 task=cylinder success=0 steps=186 obj-target=0.012
+[EP] 039 task=cylinder success=0 steps=147 obj-target=0.014
+[EP] 040 task=cylinder success=0 steps=250 obj-target=2.373
+[EP] 041 task=cylinder success=1 steps=152 obj-target=0.037
+[EP] 042 task=cylinder success=1 steps=159 obj-target=0.037
+[EP] 043 task=cylinder success=1 steps=162 obj-target=0.037
+[EP] 044 task=cylinder success=1 steps=172 obj-target=0.036
+[EP] 045 task=cylinder success=1 steps=164 obj-target=0.037
+[EP] 046 task=cylinder success=1 steps=158 obj-target=0.037
+[EP] 047 task=cylinder success=1 steps=164 obj-target=0.037
+[EP] 048 task=cylinder success=1 steps=154 obj-target=0.037
+[EP] 049 task=cylinder success=1 steps=165 obj-target=0.037
+[EP] 050 task=cylinder success=1 steps=163 obj-target=0.037
+[DONE] episodes=50 success=33 rate=0.660
+[DONE] logs=/home/fauzan/SAC-QMP/logs/eval/2026-05-18_07

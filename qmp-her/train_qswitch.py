@@ -44,9 +44,7 @@ POLICY_KWARGS = {
 SHORT_LABELS = {
     "primitive_grasp": "pg",
     "primitive_insert": "pi",
-    "script_lift": "lift",
     "target_policy": "tp",
-    "random_action": "rand",
     "zero_action": "zero",
 }
 
@@ -97,11 +95,8 @@ class QSwitchVideoOverlayWrapper(Wrapper):
         lines: list[str] = []
 
         step = _coerce_float(debug_state.get("current_step"))
-        phase = debug_state.get("manual_gripper_phase")
         if step is not None:
-            lines.append(f"step {int(step)} | phase {phase}")
-        elif isinstance(phase, str):
-            lines.append(f"phase {phase}")
+            lines.append(f"step {int(step)}")
 
         ee_obj_dist = _coerce_float(debug_state.get("ee_obj_dist"))
         obj_target_dist = _coerce_float(debug_state.get("obj_target_dist"))
@@ -238,7 +233,7 @@ def parse_args() -> argparse.Namespace:
         "--release-steps-required",
         type=int,
         default=5,
-        help="End the episode after this many env steps in released phase.",
+        help="End the episode after this many env steps in released gripper state.",
     )
     parser.add_argument(
         "--success-steps-required",
@@ -251,66 +246,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--epsilon-final", type=float, default=0.02)
     parser.add_argument("--epsilon-decay-steps", type=int, default=100_000)
     parser.add_argument(
-        "--target-candidate-starts",
-        type=int,
-        default=100_000,
-        help="First timestep where the learned target actor may enter Q-switch.",
-    )
-    parser.add_argument(
-        "--disable-target-phase-gate",
-        action="store_true",
-        help="Allow target actor to compete in every manual-gripper phase.",
-    )
-    parser.add_argument(
-        "--target-min-lift-height",
-        type=float,
-        default=0.035,
-        help="Minimum object lift before target actor can compete when gripper is closed.",
-    )
-    parser.add_argument(
-        "--target-q-margin",
-        type=float,
-        default=0.3,
-        help="Extra Q margin required before target actor can beat a primitive.",
-    )
-    parser.add_argument(
-        "--selection-stickiness-steps",
-        type=int,
-        default=5,
-        help="Keep the selected Q-switch policy label for this many critic steps.",
-    )
-    parser.add_argument(
-        "--selection-switch-q-margin",
-        type=float,
-        default=0.15,
-        help="Extra Q advantage required to switch away from the sticky policy label.",
-    )
-    parser.add_argument("--target-include-prob-final", type=float, default=1.0)
-    parser.add_argument("--target-include-prob-ramp-steps", type=int, default=300_000)
-
-    parser.add_argument("--disable-bc", action="store_true")
-    parser.add_argument("--bc-buffer-size", type=int, default=50_000)
-    parser.add_argument("--bc-batch-size", type=int, default=256)
-    parser.add_argument("--bc-gradient-steps", type=int, default=1)
-    parser.add_argument("--bc-start-steps", type=int, default=10_000)
-    parser.add_argument("--bc-initial-coef", type=float, default=0.2)
-    parser.add_argument("--bc-final-coef", type=float, default=0.0)
-    parser.add_argument("--bc-decay-steps", type=int, default=200_000)
-    parser.add_argument("--bc-max-grad-norm", type=float, default=5.0)
-    parser.add_argument(
-        "--q-value-abs-limit",
-        type=float,
-        default=1_000.0,
-        help="Treat selector Q values above this magnitude as unstable.",
-    )
-    parser.add_argument(
         "--selection-critic",
         choices=["target", "online"],
         default="target",
         help="Critic network used to rank Q-switch candidates.",
     )
-    parser.add_argument("--include-target-during-warmup", action="store_true")
-    parser.add_argument("--disable-target-after-warmup", action="store_true")
     parser.add_argument("--include-zero-action", action="store_true")
     parser.add_argument(
         "--q-aggregation",
@@ -439,35 +379,14 @@ def build_qswitch_config(args: argparse.Namespace):
 
     return QSwitchConfig(
         enabled=True,
-        include_target_during_warmup=bool(args.include_target_during_warmup),
-        include_target_after_learning_starts=not bool(args.disable_target_after_warmup),
         include_zero_action=bool(args.include_zero_action),
         epsilon_initial=args.epsilon_initial,
         epsilon_final=args.epsilon_final,
         epsilon_decay_steps=args.epsilon_decay_steps,
-        target_candidate_starts=args.target_candidate_starts,
-        target_phase_gate=not bool(args.disable_target_phase_gate),
-        target_min_lift_height=args.target_min_lift_height,
-        target_q_margin=args.target_q_margin,
-        selection_stickiness_steps=args.selection_stickiness_steps,
-        selection_switch_q_margin=args.selection_switch_q_margin,
-        q_value_abs_limit=args.q_value_abs_limit,
         use_target_critic_for_selection=args.selection_critic == "target",
         # Penting: epsilon tidak boleh raw random action untuk IK 6D.
         # Epsilon hanya memilih random dari candidate yang sudah valid.
-        epsilon_random_action=False,
         q_aggregation=args.q_aggregation,
-        target_include_prob_final=args.target_include_prob_final,
-        target_include_prob_ramp_steps=args.target_include_prob_ramp_steps,
-        bc_enabled=not bool(args.disable_bc),
-        bc_buffer_size=args.bc_buffer_size,
-        bc_batch_size=args.bc_batch_size,
-        bc_gradient_steps=args.bc_gradient_steps,
-        bc_start_steps=args.bc_start_steps,
-        bc_initial_coef=args.bc_initial_coef,
-        bc_final_coef=args.bc_final_coef,
-        bc_decay_steps=args.bc_decay_steps,
-        bc_max_grad_norm=args.bc_max_grad_norm,
     )
 
 
@@ -499,7 +418,6 @@ def main() -> None:
     from qmpher.callbacks import (
         PrintQSwitchCallback,
         QSwitchInfoCallback,
-        QSwitchBCCallback,
     )
     from qmpher.q_switch_sac import QSwitchSAC
 
@@ -562,7 +480,6 @@ def main() -> None:
     callbacks = [
         QSwitchInfoCallback(log_freq=args.log_freq),
         PrintQSwitchCallback(print_freq=args.print_freq),
-        QSwitchBCCallback(),
     ]
     if args.save_freq > 0:
         callbacks.insert(

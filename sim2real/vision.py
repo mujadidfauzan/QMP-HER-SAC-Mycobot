@@ -1,9 +1,38 @@
+import pickle
+from pathlib import Path
+
 import cv2
 import numpy as np
 from pupil_apriltags import Detector
 from scipy.spatial.transform import Rotation as R
 
 TagData = dict[int, dict]  # {tag_id: {"pos": np.ndarray, "rpy": np.ndarray}}
+
+
+# ==========================
+# CAMERA CALIBRATION
+# ==========================
+CALIBRATION_FILE = (
+    Path(__file__).resolve().parents[1] / "sim2real" / "calibration_data.pkl"
+)
+
+
+def load_calibration(path):
+    if not path.exists():
+        raise FileNotFoundError(f"Calibration file not found: {path}")
+
+    with open(path, "rb") as f:
+        calibration_data = pickle.load(f)
+
+    camera_matrix = np.asarray(calibration_data["camera_matrix"], dtype=np.float64)
+    dist_coeffs = np.asarray(
+        calibration_data["distortion_coefficients"], dtype=np.float64
+    )
+
+    return camera_matrix, dist_coeffs
+
+
+CAMERA_MATRIX, DIST_COEFFS = load_calibration(CALIBRATION_FILE)
 
 
 class AprilTagPose:
@@ -42,6 +71,8 @@ class AprilTagPose:
         max_jump_m: float = 0.5,
         max_missed_frames: int = 5,
         base_pos_offset_m: tuple[float, float, float] = (0.0, -0.10, 0.0),
+        frame_width: int = 1280,
+        frame_height: int = 720,
     ):
         self.base_id = base_id
         self.tag_size = tag_size
@@ -54,16 +85,18 @@ class AprilTagPose:
         self._smooth: dict[int, dict] = {}  # last accepted world-frame pose per tag
         self._missed_frames: dict[int, int] = {}
 
-        self.camera_matrix = np.array(
-            [[1601.5, 0.0, 725.3], [0.0, 2398.4, 384.8], [0.0, 0.0, 1.0]],
-            dtype=np.float64,
-        )
-        self.dist_coeffs = np.array(
-            [0.1216, 0.5667, -0.0112, 0.0252, -4.2311], dtype=np.float64
-        )
+        self.camera_matrix = CAMERA_MATRIX.copy().astype(np.float64)
+        self.dist_coeffs = DIST_COEFFS.reshape(-1).astype(np.float64)
+
+        print("[CALIBRATION] Camera matrix:")
+        print(self.camera_matrix)
+        print("[CALIBRATION] Distortion coefficients:")
+        print(self.dist_coeffs)
 
         self.detector = Detector(families="tag36h11")
         self.cap = cv2.VideoCapture(cam_index)
+        self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, frame_width)
+        self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, frame_height)
 
     # ------------------------------------------------------------------
     # Transform helpers
@@ -141,6 +174,7 @@ class AprilTagPose:
         if not ret:
             return {}, None
 
+        frame = cv2.undistort(frame, self.camera_matrix, self.dist_coeffs)
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         cam_params = [
             self.camera_matrix[0, 0],
@@ -254,7 +288,7 @@ class AprilTagPose:
 
 def main():
     vision = AprilTagPose(
-        base_id=6,
+        base_id=10,
         cam_index=2,
         smooth_alpha=0.5,  # lower = smoother, higher = more responsive
         max_jump_m=0.15,  # max plausible jump between frames (metres)

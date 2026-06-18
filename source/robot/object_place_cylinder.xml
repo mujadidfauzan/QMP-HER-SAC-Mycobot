@@ -27,7 +27,11 @@
 
   <worldbody>
     <light pos="0 0 1.5" dir="0 0 -1" directional="true"/>
-    <camera name="watching" pos="1.669 -1.154 1.019" xyaxes="0.644 0.765 0.000 -0.250 0.210 0.945"/>
+     <camera
+      name="watching"
+      pos="0.7 -0.6 0.5"
+      xyaxes="0.644 0.765 0.000 -0.250 0.210 0.945"
+    />
     <geom name="floor" size="0 0 0.05" type="plane" material="groundplane"/>
 
     <body name="target_body" pos="0. 0. 0.">
@@ -48,7 +52,7 @@
       <site name="cyl_place_site" pos="0.015 0 0.02" size="0.006" rgba="1 1 0 1" type="sphere"/>
     </body>
 
-    <body name="obj_cylinder" pos="0.20 0.00 0.025">
+    <body name="obj_cylinder" pos="0.20 0.00 0.002">
       <freejoint name="obj_cylinder_joint"/>
       <geom name="obj_cylinder_geom" type="mesh" mesh="cylinder_mesh" mass="0.03" material="cylinder_material"/>
       <site name="obj_cylinder_ref" pos="0 0 0.015" size="0.01 0.01 0.01" rgba="0.5 0.5 1 1" type="sphere"/>

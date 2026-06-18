@@ -1,0 +1,6 @@
+{
+  "pose_json": "/home/fauzan/SAC-QMP/logs/sim2real_qmpher/cylinder/episode_001/captured_pose.json",
+  "trajectory_csv": "/home/fauzan/SAC-QMP/logs/sim2real_qmpher/cylinder/episode_001/replay_trajectory.csv",
+  "rows": 187,
+  "execute_real": false
+}
