@@ -342,7 +342,7 @@ Maknanya:
 - Pemilihan tetap memakai critic.
 - Mode `target` hanya menjalankan actor SAC target tanpa primitive selector.
 
-## Kalimat Siap Pakai Saat Ditanya
+## QMP HER
 
 > QMP-HER saya tidak memilih primitive dengan aturan manual. Pada setiap step,
 > primitive grasp, primitive insert, dan actor SAC target semuanya memberi
